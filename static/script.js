@@ -4,6 +4,9 @@
   const btnClear = document.getElementById('btnClear');
   const statusPill = document.getElementById('statusPill');
   const transcriptionDiv = document.getElementById('transcription');
+  const deviceSelect = document.getElementById('deviceSelect');
+  const btnRefreshDevices = document.getElementById('btnRefreshDevices');
+  const deviceStatus = document.getElementById('deviceStatus');
 
   const btnSend = document.getElementById('btnSend');
   const btnStopGen = document.getElementById('btnStopGen');
@@ -13,6 +16,32 @@
   let pollingTimer = null;
   let isRunning = false;
   let es = null; // EventSource for DeepSeek demo
+
+  async function loadDevices() {
+    if (!deviceSelect) return;
+    deviceSelect.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Default input device';
+    deviceSelect.appendChild(placeholder);
+    try {
+      const r = await fetch('/audio_devices');
+      const j = await r.json();
+      const devices = Array.isArray(j.devices) ? j.devices : [];
+      devices.forEach((device) => {
+        const option = document.createElement('option');
+        option.value = String(device.index);
+        option.textContent = `${device.name} (inputs: ${device.max_input_channels})`;
+        deviceSelect.appendChild(option);
+      });
+      deviceStatus.textContent = devices.length
+        ? `${devices.length} input device(s) found.`
+        : 'No input devices found.';
+    } catch (e) {
+      console.warn('device load error', e);
+      deviceStatus.textContent = 'Unable to load devices.';
+    }
+  }
 
   function setStatus(txt) {
     statusPill.textContent = txt;
@@ -40,7 +69,12 @@
   btnStart.addEventListener('click', async () => {
     try {
       btnStart.disabled = true;
-      const r = await fetch('/start_recording', { method: 'POST' });
+      const deviceIndex = deviceSelect?.value ? Number(deviceSelect.value) : null;
+      const r = await fetch('/start_recording', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_index: deviceIndex }),
+      });
       const j = await r.json();
       if (j.status === 'started' || j.status === 'already_running') {
         isRunning = true;
@@ -131,4 +165,6 @@
 
   // initial
   setStatus('idle');
+  loadDevices();
+  btnRefreshDevices?.addEventListener('click', loadDevices);
 })();
