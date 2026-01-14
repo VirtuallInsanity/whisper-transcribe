@@ -56,6 +56,7 @@ SILENCE_FRAMES = max(1, SILENCE_MS // FRAME_MS)
 # Threads/flags
 mic_thread: Optional[threading.Thread] = None
 proc_thread: Optional[threading.Thread] = None
+selected_device_index: Optional[int] = None
 running = False
 stop_event = threading.Event()
 
@@ -108,6 +109,36 @@ def _select_device() -> Optional[int]:
     except Exception:
         return None
 
+def _list_input_devices():
+    if sd is None:
+        return []
+    try:
+        devices = sd.query_devices()
+    except Exception:
+        return []
+    inputs = []
+    for idx, dev in enumerate(devices):
+        if dev.get("max_input_channels", 0) > 0:
+            inputs.append(
+                {
+                    "index": idx,
+                    "name": dev.get("name", f"Device {idx}"),
+                    "max_input_channels": dev.get("max_input_channels", 0),
+                }
+            )
+    return inputs
+
+def _is_valid_input_device(device_index: Optional[int]) -> bool:
+    if device_index is None or sd is None:
+        return False
+    try:
+        devices = sd.query_devices()
+    except Exception:
+        return False
+    if device_index < 0 or device_index >= len(devices):
+        return False
+    return devices[device_index].get("max_input_channels", 0) > 0
+
 # -----------------------------
 # Audio capture loop -> Queue
 # -----------------------------
@@ -117,7 +148,7 @@ def mic_loop():
         print("[ERROR] sounddevice is required for audio capture.")
         return
 
-    device_index = 65 #_select_device()
+    device_index = selected_device_index if _is_valid_input_device(selected_device_index) else _select_device()
     print(f"[INFO] Audio stream @ {SAMPLE_RATE} Hz, device={device_index}, loopback={USE_LOOPBACK}")
 
     def callback(indata, frames, time_info, status):
@@ -235,9 +266,22 @@ def serve_script():
 # -----------------------------
 @app.post("/start_recording")
 def start_recording():
-    global running, mic_thread, proc_thread, stop_event, data_queue, transcription
+    global running, mic_thread, proc_thread, stop_event, data_queue, transcription, selected_device_index
     if running:
         return jsonify({"status": "already_running"})
+    payload = request.get_json(silent=True) or {}
+    device_index = payload.get("device_index")
+    if isinstance(device_index, str) and device_index.strip():
+        try:
+            device_index = int(device_index)
+        except ValueError:
+            device_index = None
+    if isinstance(device_index, (int, float)):
+        device_index = int(device_index)
+    if _is_valid_input_device(device_index):
+        selected_device_index = device_index
+    else:
+        selected_device_index = None
     stop_event.clear()
     data_queue = Queue()
     transcription = []
@@ -247,6 +291,11 @@ def start_recording():
     mic_thread.start()
     proc_thread.start()
     return jsonify({"status": "started"})
+
+@app.get("/audio_devices")
+def audio_devices():
+    devices = _list_input_devices()
+    return jsonify({"devices": devices})
 
 @app.post("/stop_recording")
 def stop_recording():

@@ -13,7 +13,7 @@
     button:disabled { opacity: .5; cursor: not-allowed; }
     .card { border: 1px solid #8883; border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
     .stack { display: grid; gap: .5rem; }
-    textarea, input { width: 100%; padding: .5rem .6rem; border: 1px solid #8883; border-radius: .5rem; font: inherit; }
+    textarea, input, select { width: 100%; padding: .5rem .6rem; border: 1px solid #8883; border-radius: .5rem; font: inherit; }
     #transcription { min-height: 220px; white-space: pre-wrap; }
     .muted { opacity: .7; font-size: .9rem; }
     .pill { font-size: .8rem; padding: .25rem .5rem; border-radius: 999px; border: 1px solid #8883; }
@@ -32,6 +32,14 @@
       <button id="btnClear">Clear text</button>
       <span class="spacer"></span>
       <span class="pill" id="statusPill">idle</span>
+    </div>
+    <div class="row">
+      <label>
+        Input device
+        <select id="deviceSelect"></select>
+      </label>
+      <button id="btnRefreshDevices">Refresh devices</button>
+      <span class="muted" id="deviceStatus"></span>
     </div>
     <div id="transcription" class="mono"></div>
     <div class="row muted">
