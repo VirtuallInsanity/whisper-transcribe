@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Live Transcription + DeepSeek Stream</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem auto; max-width: 900px; }
+    h1 { margin: 0 0 1rem; font-size: 1.25rem; }
+    .row { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 1rem; }
+    button { padding: .5rem .75rem; border: 1px solid #8883; border-radius: .5rem; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .card { border: 1px solid #8883; border-radius: .75rem; padding: 1rem; margin: 0 0 1rem; }
+    .stack { display: grid; gap: .5rem; }
+    textarea, input { width: 100%; padding: .5rem .6rem; border: 1px solid #8883; border-radius: .5rem; font: inherit; }
+    #transcription { min-height: 220px; white-space: pre-wrap; }
+    .muted { opacity: .7; font-size: .9rem; }
+    .pill { font-size: .8rem; padding: .25rem .5rem; border-radius: 999px; border: 1px solid #8883; }
+    .row > .spacer { flex: 1; }
+    .log { height: 180px; overflow: auto; background: #0001; padding: .5rem .75rem; border-radius: .5rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Live Transcription</h1>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnStart">Start</button>
+      <button id="btnStop" disabled>Stop</button>
+      <button id="btnClear">Clear text</button>
+      <span class="spacer"></span>
+      <span class="pill" id="statusPill">idle</span>
+    </div>
+    <div id="transcription" class="mono"></div>
+    <div class="row muted">
+      <div>Polling <code>/get_transcription</code> every 1s</div>
+    </div>
+  </div>
+
+  <h1>DeepSeek (SSE demo)</h1>
+  <div class="card">
+    <div class="stack">
+      <input id="prompt" placeholder="Type text to stream back (demo stub)" />
+      <div class="row">
+        <button id="btnSend">Send & Stream</button>
+        <button id="btnStopGen" disabled>Stop streaming</button>
+      </div>
+      <div id="sseOut" class="log mono"></div>
+      <div class="muted">Streams tokens from <code>/send_to_deepseek?text=...</code> until it sends <code>[DONE]</code>.</div>
+    </div>
+  </div>
+
+  <script src="../static/script.js"></script>
+</body>
+</html>
