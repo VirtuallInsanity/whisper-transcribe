@@ -3,33 +3,73 @@
   const btnStop = document.getElementById('btnStop');
   const btnClear = document.getElementById('btnClear');
   const statusPill = document.getElementById('statusPill');
-  const transcriptionDiv = document.getElementById('transcription');
 
-  const btnSend = document.getElementById('btnSend');
-  const btnStopGen = document.getElementById('btnStopGen');
-  const promptInput = document.getElementById('prompt');
-  const sseOut = document.getElementById('sseOut');
+  const transcriptionDiv = document.getElementById('transcription');
+  const translationDiv = document.getElementById('translation');
 
   let pollingTimer = null;
   let isRunning = false;
-  let es = null; // EventSource for DeepSeek demo
 
   function setStatus(txt) {
     statusPill.textContent = txt;
   }
 
-  function startPolling() {
-    stopPolling();
-    pollingTimer = setInterval(async () => {
+  function hasSelectionInside(el) {
+    const sel = window.getSelection?.();
+    if (!sel || sel.rangeCount === 0) return false;
+    const range = sel.getRangeAt(0);
+    return el.contains(range.commonAncestorContainer);
+  }
+
+  function userIsInteracting(el) {
+    return document.activeElement === el || hasSelectionInside(el);
+  }
+
+  async function pollOnce() {
+    // Do not overwrite a box while user is selecting/copying inside it
+    const lockTranscription = userIsInteracting(transcriptionDiv);
+    const lockTranslation = userIsInteracting(translationDiv);
+
+    // 1) transcription
+    if (!lockTranscription) {
       try {
         const r = await fetch('/get_transcription');
         const j = await r.json();
-        transcriptionDiv.textContent = j.transcription || '';
+        const nextText = j.transcription || '';
+        if (transcriptionDiv.textContent !== nextText) {
+          transcriptionDiv.textContent = nextText;
+        }
       } catch (e) {
-        console.warn('poll error', e);
+        console.warn('poll transcription error', e);
       }
-    }, 1000);
+    }
+
+    // 2) translation (backend endpoint will be implemented later)
+    if (!lockTranslation) {
+      try {
+        const r = await fetch('/get_translation');
+        if (r.ok) {
+          const j = await r.json();
+          const nextText = j.translation || '';
+          if (translationDiv.textContent !== nextText) {
+            translationDiv.textContent = nextText;
+          }
+        } else {
+          // Until backend exists, keep it empty (no hard error spam)
+          // translationDiv.textContent = translationDiv.textContent;
+        }
+      } catch (e) {
+        // Don't spam console every 500ms until backend is ready
+        // console.warn('poll translation error', e);
+      }
+    }
   }
+
+  function startPolling() {
+    stopPolling();
+    pollingTimer = setInterval(pollOnce, 500);
+  }
+
   function stopPolling() {
     if (pollingTimer) {
       clearInterval(pollingTimer);
@@ -72,61 +112,9 @@
   });
 
   btnClear.addEventListener('click', () => {
+    // Clear UI only; backend will repopulate on next poll if still running.
     transcriptionDiv.textContent = '';
-  });
-
-  // --- SSE DeepSeek demo ---
-  btnSend.addEventListener('click', () => {
-    const text = (promptInput.value || '').trim();
-    if (!text) return;
-
-    sseOut.textContent = '';
-    if (es) {
-      es.close();
-      es = null;
-    }
-    btnStopGen.disabled = false;
-
-    // Stream from server
-    es = new EventSource(`/send_to_deepseek?text=${encodeURIComponent(text)}`);
-    es.onmessage = (ev) => {
-      if (!ev.data) return;
-      if (ev.data === '[DONE]') {
-        sseOut.textContent += '\n\n[DONE]';
-        btnStopGen.disabled = true;
-        es.close();
-        es = null;
-        return;
-      }
-      try {
-        const payload = JSON.parse(ev.data);
-        const token = payload?.choices?.[0]?.delta?.content ?? '';
-        sseOut.textContent += token;
-        sseOut.scrollTop = sseOut.scrollHeight;
-      } catch {
-        // not JSON, just append raw
-        sseOut.textContent += ev.data;
-      }
-    };
-    es.onerror = () => {
-      sseOut.textContent += '\n\n[stream error]';
-      btnStopGen.disabled = true;
-      es && es.close();
-      es = null;
-    };
-  });
-
-  btnStopGen.addEventListener('click', async () => {
-    btnStopGen.disabled = true;
-    try {
-      await fetch('/stop_generation', { method: 'POST' });
-    } catch (e) {
-      console.warn(e);
-    }
-    if (es) {
-      es.close();
-      es = null;
-    }
+    translationDiv.textContent = '';
   });
 
   // initial
